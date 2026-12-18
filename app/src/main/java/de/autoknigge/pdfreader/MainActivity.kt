@@ -227,7 +227,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<View>(R.id.btnSpeak).visibility = View.GONE
             findViewById<View>(R.id.btnReadSettings).visibility = View.GONE
             empty.visibility = View.VISIBLE
-            tvTitle.text = getString(R.string.app_name)
+            tvTitle.text = ""
             showRecents()
         } else {
             finish()
@@ -1081,7 +1081,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resetTitle() {
-        tvTitle.text = if (currentTitle.isBlank()) getString(R.string.app_name) else currentTitle
+        tvTitle.text = currentTitle
     }
 
     private fun toast(text: String) =
