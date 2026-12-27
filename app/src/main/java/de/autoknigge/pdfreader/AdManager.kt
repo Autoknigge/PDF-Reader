@@ -16,6 +16,10 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
+import com.google.android.gms.ads.AdLoader
+import com.google.android.gms.ads.nativead.MediaView
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdView
 import com.google.android.ump.UserMessagingPlatform
 
 /**
@@ -145,9 +149,70 @@ class AdManager(
     }
 
     fun destroy() {
+        nativeAd?.destroy(); nativeAd = null
         retryHandler.removeCallbacksAndMessages(null)
         adView?.destroy()
         adView = null
+    }
+
+    private var nativeAd: NativeAd? = null
+
+    /** Native Anzeige im Testergebnis. Bleibt unsichtbar, wenn Werbung nicht erlaubt oder nicht verfügbar ist. */
+    fun loadNative(container: android.widget.LinearLayout, gold: Int, ink: Int, panel: Int) {
+        container.visibility = View.GONE
+        if (activity.isFinishing || activity.isDestroyed) return
+        if (!UserMessagingPlatform.getConsentInformation(activity).canRequestAds()) return
+        AdLoader.Builder(activity, BuildConfig.ADMOB_NATIVE_ID)
+            .forNativeAd { ad ->
+                if (activity.isDestroyed || activity.isFinishing) { ad.destroy(); return@forNativeAd }
+                nativeAd?.destroy()
+                nativeAd = ad
+                container.removeAllViews()
+                container.addView(buildNative(ad, gold, ink, panel), android.widget.LinearLayout.LayoutParams(-1, -2))
+                container.visibility = View.VISIBLE
+            }
+            .withAdListener(object : AdListener() {
+                override fun onAdFailedToLoad(error: LoadAdError) { container.visibility = View.GONE }
+            })
+            .build().loadAd(AdRequest.Builder().build())
+    }
+
+    private fun buildNative(ad: NativeAd, gold: Int, ink: Int, panel: Int): NativeAdView {
+        val d = activity.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        val view = NativeAdView(activity)
+        val col = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(panel); cornerRadius = dp(14).toFloat(); setStroke(dp(1), gold)
+            }
+        }
+        col.addView(android.widget.TextView(activity).apply {
+            text = "Anzeige"; textSize = 11f; setTextColor(0xFF1A1200.toInt()); setBackgroundColor(gold)
+            setPadding(dp(6), dp(1), dp(6), dp(1))
+        }, android.widget.LinearLayout.LayoutParams(-2, -2))
+        val head = android.widget.TextView(activity).apply {
+            text = ad.headline; textSize = 16f; setTextColor(gold); typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        col.addView(head, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        view.headlineView = head
+        val media = MediaView(activity)
+        col.addView(media, android.widget.LinearLayout.LayoutParams(-1, dp(150)).apply { topMargin = dp(6) })
+        view.mediaView = media
+        ad.body?.let {
+            val body = android.widget.TextView(activity).apply { text = it; textSize = 13f; setTextColor(ink) }
+            col.addView(body, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            view.bodyView = body
+        }
+        ad.callToAction?.let {
+            val cta = android.widget.Button(activity).apply { text = it; isAllCaps = false; isClickable = false }
+            col.addView(cta, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            view.callToActionView = cta
+        }
+        view.addView(col)
+        view.setNativeAd(ad)
+        return view
     }
 
     companion object {
